@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mirror's Edge — Awakening</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Segoe UI',Arial,sans-serif}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;inset:0;pointer-events:none;user-select:none}
+#xhair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.65)}
+#timer{position:absolute;top:20px;right:24px;color:#fff;font-size:19px;
+  font-weight:200;letter-spacing:3px;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+#wbar{position:absolute;top:50%;left:14px;transform:translateY(-50%);
+  width:2px;height:70px;background:rgba(255,255,255,.08)}
+#wfill{position:absolute;bottom:0;left:0;width:100%;background:#e8342a;
+  box-shadow:0 0 10px #e83420;transition:height .06s}
+#sbar{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);
+  width:140px;height:1.5px;background:rgba(255,255,255,.1)}
+#sfill{height:100%;background:#e8342a;box-shadow:0 0 6px #e83420;transition:width .05s}
+#vign{position:absolute;inset:0;
+  background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.55) 100%);
+  opacity:0;transition:opacity .25s;mix-blend-mode:multiply}
+#aber{position:absolute;inset:0;opacity:0;transition:opacity .2s;
+  box-shadow:inset 0 0 40px 5px rgba(232,52,42,.15)}
+#lbl{position:absolute;top:50%;left:50%;transform:translate(-50%,52px);
+  color:rgba(232,52,42,.9);font-size:9px;letter-spacing:5px;text-transform:uppercase;
+  opacity:0;transition:opacity .15s;text-shadow:0 0 10px rgba(232,52,42,.6)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;
+  z-index:80;transition:opacity .04s}
+/* vault crosshair pulse */
+#vault-ind{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:20px;height:20px;border:1.5px solid rgba(232,52,42,0);border-radius:50%;
+  transition:border-color .1s,transform .1s}
+#vault-ind.show{border-color:rgba(232,52,42,.8);transform:translate(-50%,-50%) scale(1.4)}
+
+/* MENU */
+#menu{position:fixed;inset:0;z-index:100;
+  background:linear-gradient(160deg,#050505 0%,#130601 60%,#0a0402 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+.m-ey{font-size:9px;letter-spacing:9px;color:rgba(255,255,255,.22);
+  text-transform:uppercase;margin-bottom:16px}
+#menu h1{font-size:64px;font-weight:100;letter-spacing:14px;text-transform:uppercase;
+  line-height:1;margin-bottom:8px}
+#menu h1 b{color:#e8342a;font-weight:100}
+.m-ch{font-size:9px;letter-spacing:7px;color:rgba(255,255,255,.18);
+  text-transform:uppercase;margin-bottom:60px}
+.ctrls{display:grid;grid-template-columns:110px 1fr;row-gap:10px;column-gap:8px;
+  font-size:11px;margin-bottom:60px}
+.ctrls .k{color:#e8342a;letter-spacing:2px;font-weight:600;text-align:right}
+.ctrls .v{color:rgba(255,255,255,.38)}
+#sbtn{padding:15px 60px;background:#e8342a;border:none;color:#fff;font-size:11px;
+  letter-spacing:6px;text-transform:uppercase;cursor:pointer;outline:none;
+  transition:background .15s,transform .1s}
+#sbtn:hover{background:#ff4535;transform:scale(1.03)}
+/* FINISH */
+#fin{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;
+  flex-direction:column;align-items:center;justify-content:center;color:#fff}
+#fin h2{font-size:48px;font-weight:100;letter-spacing:10px;color:#e8342a;text-transform:uppercase}
+#ftime{font-size:40px;font-weight:100;margin-top:12px;letter-spacing:5px}
+#fgrd{font-size:11px;letter-spacing:3px;color:rgba(255,255,255,.35);margin-top:8px;text-transform:uppercase}
+#fin button{margin-top:48px;padding:13px 48px;background:transparent;
+  border:1px solid rgba(232,52,42,.45);color:#e8342a;font-size:10px;
+  letter-spacing:5px;text-transform:uppercase;cursor:pointer;transition:all .2s}
+#fin button:hover{background:#e8342a;color:#fff}
+#ffade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;
+  z-index:90;transition:opacity .15s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="timer">00:00.000</div>
+  <div id="xhair"></div>
+  <div id="vault-ind"></div>
+  <div id="wbar"><div id="wfill" style="height:0%"></div></div>
+  <div id="sbar"><div id="sfill" style="width:100%"></div></div>
+  <div id="lbl"></div>
+  <div id="vign"></div>
+  <div id="aber"></div>
+</div>
+<div id="flash"></div>
+<div id="menu">
+  <div class="m-ey">City of Glass · Chapter I</div>
+  <h1>MIRROR'S <b>EDGE</b></h1>
+  <div class="m-ch">Awakening — Gold Release</div>
+  <div class="ctrls">
+    <span class="k">WASD</span><span class="v">Move</span>
+    <span class="k">SPACE</span><span class="v">Jump · Wall Jump</span>
+    <span class="k">SHIFT</span><span class="v">Sprint</span>
+    <span class="k">CTRL</span><span class="v">Slide</span>
+    <span class="k" style="color:#e8342a">AUTO</span><span class="v">Vault (run into low obstacle)</span>
+    <span class="k" style="color:#e8342a">RED = PATH</span><span class="v">Runner's Vision</span>
+  </div>
+  <button id="sbtn">START RUN</button>
+</div>
+<div id="fin">
+  <h2>Run Complete</h2>
+  <div id="ftime"></div>
+  <div id="fgrd"></div>
+  <button onclick="location.reload()">Try Again</button>
+</div>
+<div id="ffade"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+// =============================================================
+//  MIRROR'S EDGE — AWAKENING  v3
+//  Grounded buildings · Facade textures · Vault mechanic
+// =============================================================
+
+// ─── Renderer ────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const R = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.setSize(innerWidth,innerHeight);
+R.shadowMap.enabled = true;
+R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.outputEncoding = THREE.sRGBEncoding;
+R.toneMapping = THREE.ACESFilmicToneMapping;
+R.toneMappingExposure = 1.3;
+
+// ─── Scene ───────────────────────────────────────────────────
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcfe5f5);
+scene.fog = new THREE.Fog(0xcfe5f5, 200, 500);
+
+// ─── Camera ──────────────────────────────────────────────────
+const cam = new THREE.PerspectiveCamera(76, innerWidth/innerHeight, 0.03, 600);
+cam.rotation.order = 'YXZ';
+scene.add(cam);
+
+// ─── Lights ──────────────────────────────────────────────────
+const sun = new THREE.DirectionalLight(0xfff6e8, 3.0);
+sun.position.set(70, 130, 60);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 700;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -200;
+sun.shadow.camera.right = sun.shadow.camera.top = 200;
+sun.shadow.bias = -0.0007;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xb8d8f0, 0.6);
+fill.position.set(-40, 20, -30);
+scene.add(fill);
+scene.add(new THREE.AmbientLight(0xb0cce0, 0.75));
+scene.add(new THREE.HemisphereLight(0x90c8ec, 0xd8c8a0, 0.5));
+
+// ─── Procedural window tile texture ──────────────────────────
+// Single tile = one window unit. Tiled across building faces.
+function makeWinTile(bg='#f2eeea', winCol='#7898b2'){
+  const S=128, c=document.createElement('canvas');
+  c.width=c.height=S;
+  const x=c.getContext('2d');
+  x.fillStyle=bg; x.fillRect(0,0,S,S);
+  // floor divider
+  x.fillStyle='#d4d0c8'; x.fillRect(0,0,S,5);
+  // window glass
+  const mx=12,my=14,mw=S-24,mh=S-26;
+  x.fillStyle=winCol; x.fillRect(mx,my,mw,mh);
+  // subtle gradient reflection
+  const g=x.createLinearGradient(mx,my,mx+mw,my+mh);
+  g.addColorStop(0,'rgba(200,225,245,0.38)');
+  g.addColorStop(.5,'rgba(130,175,210,0.1)');
+  g.addColorStop(1,'rgba(60,110,160,0.05)');
+  x.fillStyle=g; x.fillRect(mx,my,mw,mh);
+  // frame
+  x.strokeStyle='#c4c0b8'; x.lineWidth=1.5;
+  x.strokeRect(mx,my,mw,mh);
+  // mullion
+  x.strokeStyle='#c8c4bc'; x.lineWidth=1;
+  x.beginPath(); x.moveTo(S/2,my); x.lineTo(S/2,my+mh); x.stroke();
+  x.beginPath(); x.moveTo(mx,my+mh*.45); x.lineTo(mx+mw,my+mh*.45); x.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+const WIN_TILE = makeWinTile();
+
+// Create a tiling facade material (cols = windows wide, rows = windows tall)
+function facadeMat(cols, rows){
+  const t = WIN_TILE.clone();
+  t.repeat.set(cols, rows);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.needsUpdate = true;
+  return new THREE.MeshLambertMaterial({map:t});
+}
+
+// ─── Base materials ──────────────────────────────────────────
+const $ = (c,em=0,ei=0) => new THREE.MeshLambertMaterial({color:c,emissive:em,emissiveIntensity:ei});
+const M = {
+  white:  $(0xf5f1ec),
+  ltG:    $(0xe0dbd4),
+  gray:   $(0xb8b4ae),
+  dkG:    $(0x686460),
+  red:    $(0xe8342a, 0xcc1008, 0.55),
+  redHot: $(0xff4535, 0xff2010, 0.9),
+  metal:  $(0x909088),
+  dkMet:  $(0x444240),
+  rust:   $(0x8b4020),
+  glass:  new THREE.MeshLambertMaterial({color:0x8ab4cc,transparent:true,opacity:.28,side:THREE.DoubleSide}),
+  ground: $(0x5a7a50),
+  asphalt:$(0x3a3835),
+};
+
+// ─── Geometry helpers ─────────────────────────────────────────
+const solidBoxes = [];
+function solid(cx,cy,cz,w,h,d,mat){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(cx,cy,cz); m.castShadow=m.receiveShadow=true; scene.add(m);
+  solidBoxes.push(new THREE.Box3(
+    new THREE.Vector3(cx-w/2,cy-h/2,cz-d/2),
+    new THREE.Vector3(cx+w/2,cy+h/2,cz+d/2)));
+  return m;
+}
+function decor(cx,cy,cz,w,h,d,mat){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(cx,cy,cz); m.castShadow=m.receiveShadow=true; scene.add(m);
+  return m;
+}
+function cyl(cx,cy,cz,rt,rb,h,mat,s=12){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,s),mat);
+  m.position.set(cx,cy,cz); m.castShadow=true; scene.add(m);
+  return m;
+}
+function plane(cx,cy,cz,w,h,mat,ry=0){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+  m.position.set(cx,cy,cz); m.rotation.y=ry; m.receiveShadow=true; scene.add(m);
+  return m;
+}
+
+// ─── Full grounded building ───────────────────────────────────
+// roofY = top surface player stands on. Building extends to GND.
+const GND = -36;
+const FLOOR_H = 3.6; // floor height for facade texture
+const SOLID_SLAB = 2.8; // collision slab thickness at roof
+
+function building(cx, roofY, cz, w, d, opts={}){
+  const {mat=M.white, winCols, winColsZ} = opts;
+  const bodyTop = roofY - SOLID_SLAB;
+  const bodyH   = bodyTop - GND;
+  const bodyCY  = GND + bodyH/2;
+  const numW = winCols || Math.max(2, Math.round(w/3.8));
+  const numWZ= winColsZ || Math.max(2, Math.round(d/3.8));
+  const rows = Math.max(3, Math.round(bodyH/FLOOR_H));
+
+  // Main body — decorative (no collision on sides, player doesn't clip into buildings)
+  decor(cx, bodyCY, cz, w, bodyH, d, mat);
+
+  // Facade planes (window texture) on all 4 sides
+  const mFront = facadeMat(numW, rows);
+  const mSide  = facadeMat(numWZ, rows);
+  const eps=0.04;
+  plane(cx, bodyCY, cz-d/2-eps, w, bodyH, mFront, 0);          // south (–Z)
+  plane(cx, bodyCY, cz+d/2+eps, w, bodyH, mFront, Math.PI);     // north (+Z)
+  plane(cx-w/2-eps, bodyCY, cz, d, bodyH, mSide, Math.PI/2);    // west
+  plane(cx+w/2+eps, bodyCY, cz, d, bodyH, mSide, -Math.PI/2);   // east
+
+  // Cornice belt at roofline
+  decor(cx, bodyTop+.15, cz, w+.5, .3, d+.5, M.ltG);
+  // Top solid slab (collision)
+  solid(cx, roofY-SOLID_SLAB/2, cz, w, SOLID_SLAB, d, mat);
+}
+
+// Background building (cheaper — one body + simple window strips)
+function bgBuilding(cx, roofY, cz, w, d, mat){
+  const bodyH = roofY - GND;
+  const bodyCY= GND + bodyH/2;
+  decor(cx, bodyCY, cz, w, bodyH, d, mat);
+  // Cornice
+  decor(cx, roofY-.3, cz, w+.4, .35, d+.4, M.ltG);
+  // Simple window strips every floor
+  for(let y=GND+FLOOR_H*.7; y<roofY-2; y+=FLOOR_H){
+    decor(cx, y, cz-d/2-.03, w*.82, FLOOR_H*.6, .1, M.glass);
+    decor(cx, y, cz+d/2+.03, w*.82, FLOOR_H*.6, .1, M.glass);
+  }
+}
+
+// ─── Rooftop prop helpers ─────────────────────────────────────
+function acUnit(cx, cy, cz, w=3, h=1.5, d=2.2, r=0){
+  const g=new THREE.Group(); g.position.set(cx,cy,cz); g.rotation.y=r; scene.add(g);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M.ltG);
+  body.position.y=h/2; body.castShadow=body.receiveShadow=true; g.add(body);
+  // Grille slats
+  for(let i=0;i<4;i++){
+    const slat=new THREE.Mesh(new THREE.BoxGeometry(w*.9,.06,d+.04),M.dkMet);
+    slat.position.set(0,h*.25+i*h*.14,0); slat.rotation.x=.25; g.add(slat);
+  }
+  // Top fan housing
+  const fan=new THREE.Mesh(new THREE.CylinderGeometry(.5,.55,.3,10),M.gray);
+  fan.position.set(0,h+.15,0); g.add(fan);
+  solidBoxes.push(new THREE.Box3(
+    new THREE.Vector3(cx-w/2,cy,cz-d/2),
+    new THREE.Vector3(cx+w/2,cy+h+.35,cz+d/2)));
+  return g;
+}
+
+function waterTower(cx, cy, cz){
+  cyl(cx,cy+3.5,cz,.85,.85,7,M.rust,8);       // tank
+  // ribs
+  for(let i=0;i<5;i++) cyl(cx,cy+1.5+i*1.1,cz,.88,.88,.12,M.dkMet,8);
+  // legs
+  const angles=[0,Math.PI*2/3,Math.PI*4/3];
+  for(const a of angles){
+    const lx=cx+Math.sin(a)*.65, lz=cz+Math.cos(a)*.65;
+    decor(lx,cy+1.5,lz, .12,3,.12, M.dkMet);
+  }
+  cyl(cx,cy+7.2,cz,.88,.88,.25,M.rust,8); // lid
+}
+
+function ventStack(cx,cy,cz,h=2.2){
+  cyl(cx,cy+h/2,cz,.18,.22,h,M.metal,8);
+  cyl(cx,cy+h,cz,.32,.18,.3,M.dkG,8); // cap
+}
+
+function skylight(cx,cy,cz,w=2,d=1.6){
+  decor(cx,cy+.35,cz,w,1,.15,M.ltG);           // frame
+  decor(cx,cy+.42,cz,w*.88,.06,d*.88,M.glass); // glass
+}
+
+function satelliteDish(cx,cy,cz,r=0){
+  const g=new THREE.Group(); g.position.set(cx,cy,cz); g.rotation.y=r; scene.add(g);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.9,6),M.metal);
+  pole.position.y=.45; g.add(pole);
+  const dish=new THREE.Mesh(new THREE.SphereGeometry(.45,8,6,0,Math.PI*2,0,Math.PI*.6),M.ltG);
+  dish.position.set(.1,.9,.0); dish.rotation.x=-.6; g.add(dish);
+  return g;
+}
+
+function roofPipe(cx,cy,cz,len,axis='z'){
+  const w=axis==='z'?.12:len, d=axis==='z'?len:.12;
+  cyl(cx,cy,cz,.09,.09,len,M.metal, 6);
+  if(axis==='x') scene.children[scene.children.length-1].rotation.z=Math.PI/2;
+}
+
+function parapet(cx,cy,cz,w,d,h=.9){
+  // Hollow parapet: 4 walls, open center
+  solid(cx,      cy+h/2, cz-d/2, w,    h, .3, M.white); // front
+  solid(cx,      cy+h/2, cz+d/2, w,    h, .3, M.white); // back
+  solid(cx-w/2,  cy+h/2, cz,     .3,   h, d,  M.white); // left
+  solid(cx+w/2,  cy+h/2, cz,     .3,   h, d,  M.white); // right
+}
+
+// Low vault rail — red pipe on posts, solid for collision
+function vaultRail(cx,cy,cz,len,axis='x'){
+  const rh=.85;
+  const rw=axis==='x'?len:.12, rd=axis==='x'?.12:len;
+  // Pipe
+  solid(cx,cy+rh/2,cz, rw,rh,rd, M.red);
+  // Posts every 2m
+  const step=2, n=Math.floor(len/step);
+  for(let i=0;i<=n;i++){
+    const px=axis==='x'?cx-len/2+i*step:cx;
+    const pz=axis==='z'?cz-len/2+i*step:cz;
+    decor(px,cy+rh/2*.55,pz, .1,rh*.55,.1, M.metal);
+  }
+}
+
+// HVAC duct — low solid obstacle for vaulting
+function duct(cx,cy,cz,w,d){
+  const h=.75;
+  solid(cx,cy+h/2,cz, w,h,d, M.gray);
+  decor(cx,cy+h+.03,cz, w+.06,.06,d+.06, M.dkG); // lid
+}
+
+// ─── Level build ─────────────────────────────────────────────
+let finishZone;
+
+function buildLevel(){
+  // Sky dome
+  scene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(500,32,16),
+    new THREE.MeshBasicMaterial({color:0x87ceeb,side:THREE.BackSide})));
+
+  // Street / ground far below
+  const gndMesh=new THREE.Mesh(new THREE.PlaneGeometry(800,800),M.asphalt);
+  gndMesh.rotation.x=-Math.PI/2; gndMesh.position.set(0,GND,-80);
+  gndMesh.receiveShadow=true; scene.add(gndMesh);
+  // Green patches
+  const grass=new THREE.Mesh(new THREE.PlaneGeometry(600,600),M.ground);
+  grass.rotation.x=-Math.PI/2; grass.position.set(0,GND+.02,-80);
+  scene.add(grass);
+
+  // ══════════════════════════════════════════════════════
+  //  BUILDING 1 — START ROOFTOP
+  //  26×26 m, roof at Y=0.  Player starts at (0,0.05,–2)
+  // ══════════════════════════════════════════════════════
+  building(0, 0, -13, 26, 26, {winCols:6, winColsZ:6});
+  parapet(0, 0, -13, 26, 26, .9);
+
+  // Rooftop equipment (sit ON the roof at Y=0)
+  acUnit(-6, 0, -5,  3.5,1.5,2.5);
+  acUnit(-6, 0, -5,  0,0,0); // skip dup — already placed
+  acUnit( 5, 0, -8,  2.8,1.4,2);
+  acUnit(-7, 0,-18,  4,1.7,2.8);
+  skylight(4, 0, -5);
+  waterTower(9, 0, -9);
+  satelliteDish(-9, 0, -12, .6);
+  ventStack(-4, 0, -14, 2.5);
+  ventStack(7, 0, -6, 2);
+  ventStack(2, 0, -18, 1.8);
+  // Red takeoff pipe at edge
+  vaultRail(0, 0, -24.6, 14, 'x');
+  // Small railing (metal, visual)
+  decor(-8,.95,-25.8,.12,1,.12,M.metal);
+  decor(8,.95,-25.8,.12,1,.12,M.metal);
+  decor(0,1.45,-25.8,16,.07,.07,M.metal);
+
+  // Side context building (left)
+  bgBuilding(-22, 28, -13, 14, 26, $(0xeceae4));
+  bgBuilding(-22, 22, -13, 14, 26, $(0xeceae4)); // duplic removed — one bldg
+  waterTower(-22, 28, -13);
+
+  // ══════════════════════════════════════════════════════
+  //  GAP 1: Z –26 → –30  (4 m gap — running jump)
+  // ══════════════════════════════════════════════════════
+
+  // ══════════════════════════════════════════════════════
+  //  BUILDING 2 — LOWER ROOFTOP
+  //  17×16 m, roof at Y=–0.5
+  // ══════════════════════════════════════════════════════
+  building(0, -0.5, -38, 17, 16, {winCols:4, winColsZ:4});
+  parapet(0, -0.5, -38, 17, 16, .85);
+
+  // Rooftop clutter + VAULT OBSTACLES
+  acUnit(-3, -.5, -33, 2.5,1.3,2);
+  duct(-3, -.5, -38, 5, 1.8);        // ← VAULT THIS DUCT (h=0.75)
+  duct( 3, -.5, -41, 3.5, 1.2);     // ← VAULT THIS TOO
+  ventStack(5, -.5, -35, 2);
+  vaultRail(0, -.5, -45.3, 11, 'x');  // RED — jump-off rail
+
+  // Right context building
+  bgBuilding(16, 24, -38, 12, 16, $(0xd8d4cc));
+  bgBuilding(-16, 18, -38, 12, 16, $(0xe0dbd4));
+  satelliteDish(16, 24, -38, .4);
+
+  // ══════════════════════════════════════════════════════
+  //  GAP 2: Z –46 → –50  (4 m)
+  // ══════════════════════════════════════════════════════
+
+  // ══════════════════════════════════════════════════════
+  //  WALL-RUN PASSAGE — between two tall buildings
+  //  Corridor: 6.4 m wide, 24 m long, Z –50 → –74
+  //  Left building: cx=–9, roof=14
+  //  Right building: cx=+9, roof=14
+  // ══════════════════════════════════════════════════════
+  // Passage floor (a bridge/connecting section at street level –0.4)
+  solid(0,-.95,-62, 6.4,1.1,24, M.white);
+  // Entry step-up lip
+  solid(0,-.62,-50.6, 6.4,.22,.5, M.white);
+
+  // Left building — full grounded, red facade on interior side
+  building(-9, 14, -62, 12, 24, {winCols:3, winColsZ:6, mat:M.white});
+  // Interior wall (corridor-facing) = RED for runner's vision
+  solid(-3.45, 4, -62, .7, 10, 24, M.red);
+  // Right building
+  building( 9, 14, -62, 12, 24, {winCols:3, winColsZ:6, mat:M.white});
+  solid(3.45, 4, -62, .7, 10, 24, M.red);
+
+  // Rooftop gear on both corridor buildings
+  acUnit(-9, 14, -55, 3.5,1.5,2.5);
+  acUnit(-9, 14, -68, 4,1.7,3);
+  waterTower(-9, 14, -62);
+  ventStack(-9, 14, -58, 2.5);
+  ventStack( 9, 14, -66, 2.5);
+  acUnit( 9, 14, -57, 3,1.5,2);
+  skylight( 9, 14, -64);
+  // Overhead cable (visual)
+  decor(0,9,-62, .04,.04,24,M.dkMet);
+
+  // ══════════════════════════════════════════════════════
+  //  GAP 3: Z –74 → –80  (6 m — speed from wall run)
+  // ══════════════════════════════════════════════════════
+  // Red hint pipe just before the gap
+  vaultRail(0,-.5,-73.8, 5,'x');
+
+  // ══════════════════════════════════════════════════════
+  //  BUILDING 3 — ELEVATED CROSSING
+  //  20×18 m, roof at Y=1.5
+  // ══════════════════════════════════════════════════════
+  building(0, 1.5, -90, 20, 18, {winCols:5, winColsZ:4});
+  parapet(0, 1.5, -90, 20, 18, .85);
+
+  // VAULT obstacle course on this rooftop
+  duct(0,  1.5, -83, 6, 1.5);       // ← VAULT central duct
+  duct(-5, 1.5, -88, 3, 1.2);
+  duct( 5, 1.5, -93, 3, 1.2);
+  vaultRail(-3, 1.5, -86, 5, 'x');  // red rail to vault
+  vaultRail( 3, 1.5, -92, 5, 'x');
+  acUnit(-7, 1.5, -87, 3,1.6,2.5);
+  ventStack(-7, 1.5, -95, 2.2);
+  ventStack( 7, 1.5, -83, 1.8);
+  skylight(6, 1.5, -90);
+  // Edge takeoff
+  vaultRail(0,1.5,-98.5, 12,'x');
+
+  // Flanking buildings
+  bgBuilding(-18, 30, -90, 14, 18, $(0xdedad4));
+  bgBuilding( 18, 22, -90, 14, 18, $(0xe8e4de));
+  waterTower(-18, 30, -90);
+  satelliteDish(18, 22, -90, 1.2);
+
+  // ══════════════════════════════════════════════════════
+  //  GAP 4: Z –99 → –105  (6 m — biggest gap, full sprint!)
+  // ══════════════════════════════════════════════════════
+
+  // ══════════════════════════════════════════════════════
+  //  BUILDING 4 — STAIR STEP UP  (3 platforms)
+  //  Step 1: roof=1, cx=0, cz=–111, 14×10
+  //  Step 2: roof=3.5, cz=–122, 12×8
+  //  Step 3: roof=6,   cz=–131, 10×6
+  // ══════════════════════════════════════════════════════
+  building(0, 1,   -111, 14, 10, {winCols:3, winColsZ:2});
+  building(0, 3.5, -122, 12,  8, {winCols:3, winColsZ:2});
+  building(0, 6,   -131, 10,  6, {winCols:2, winColsZ:2});
+  // Red rails as step guides
+  vaultRail(0, 1,  -115.5, 8, 'x');
+  vaultRail(0, 3.5,-126.5, 8, 'x');
+  vaultRail(0, 6,  -133.8, 7, 'x');
+  // Equipment on steps
+  acUnit(-3,1,-108, 2.5,1.2,2);
+  ventStack(3,3.5,-120, 2);
+
+  // ══════════════════════════════════════════════════════
+  //  BUILDING 5 — SUMMIT & FINISH
+  //  26×22 m, roof at Y=6
+  // ══════════════════════════════════════════════════════
+  building(0, 6, -148, 26, 22, {winCols:6, winColsZ:5});
+  parapet(0, 6, -148, 26, 22, .9);
+
+  // Summit rooftop clutter
+  acUnit(-7, 6, -141, 4,1.7,3);
+  acUnit( 6, 6, -151, 3.5,1.5,2.5);
+  duct(-4, 6, -147, 5, 1.8);          // ← FINAL VAULT
+  duct( 4, 6, -153, 4, 1.5);
+  waterTower( 9, 6, -142);
+  waterTower(-9, 6, -155);
+  skylight(0, 6, -148);
+  satelliteDish(7, 6, -158, 2.2);
+  ventStack(-5, 6, -156, 2.2);
+  ventStack( 3, 6, -143, 1.8);
+
+  // Summit flanking high-rises (grounded, detailed)
+  bgBuilding(-20, 44, -148, 16, 22, $(0xe8e4de));
+  bgBuilding( 20, 36, -148, 16, 22, $(0xf0ece6));
+  waterTower(-20, 44, -148);
+  waterTower( 20, 36, -148);
+
+  // Very tall background towers
+  bgBuilding(-50, 55, -148, 22, 24, $(0xccc8c2));
+  bgBuilding( 50, 48, -148, 22, 24, $(0xd0ccc6));
+  bgBuilding(  0, 65, -220, 28, 28, $(0xc8c4be));
+
+  // ── FINISH ARCH ─────────────────────────────────────
+  // Two pillar columns
+  decor(-4.5, 9.5, -159, .7, 7, 1.6, M.redHot);
+  decor( 4.5, 9.5, -159, .7, 7, 1.6, M.redHot);
+  // Top beam
+  decor(0, 13.1, -159, 9.8, .75, 1.6, M.redHot);
+  // Glow strips
+  for(let i=0;i<5;i++) decor(0, 6.2+i*.65, -159.3, 8, .05, .05, M.redHot);
+  // Finish trigger
+  finishZone = new THREE.Box3(
+    new THREE.Vector3(-5, 5, -162),
+    new THREE.Vector3( 5,14, -157));
+}
+
+// ─── First-person arms ────────────────────────────────────────
+const armPivot = new THREE.Group();
+cam.add(armPivot);
+armPivot.onBeforeRender = ren => ren.clearDepth();
+
+function mkArm(side){
+  const g=new THREE.Group();
+  // Sleeve
+  const sl=new THREE.Mesh(new THREE.BoxGeometry(.08,.065,.38),$(0x181818));
+  sl.position.set(0,0,-.16); g.add(sl);
+  // Wrist skin
+  const wr=new THREE.Mesh(new THREE.BoxGeometry(.075,.06,.08),$(0xd4a08a));
+  wr.position.set(0,-.003,-.36); g.add(wr);
+  // Glove (RED — iconic)
+  const glv=new THREE.Mesh(new THREE.BoxGeometry(.095,.085,.12),$(0xe8342a,0xcc1008,.4));
+  glv.position.set(0,-.005,-.46); g.add(glv);
+  // Knuckles
+  const knk=new THREE.Mesh(new THREE.BoxGeometry(.088,.024,.04),$(0xff3020,0xdd1000,.5));
+  knk.position.set(0,.04,-.44); g.add(knk);
+  g.position.set(side*.22, -.27, -.3);
+  armPivot.add(g);
+  return g;
+}
+const rArm=mkArm(1), lArm=mkArm(-1);
+
+// ─── Physics constants ────────────────────────────────────────
+const GRAV_UP=22, GRAV_DOWN=34;
+const WALK_V=6, SPRINT_V=14;
+const JUMP_V=11.5, WALL_JV=10.5, WALL_JH=7;
+const WALL_GRAV=3.5, WALL_SPD=14;
+const SLIDE_SPD=18, SLIDE_DUR=.76;
+const ACC_GND=60, FRIC_GND=55, ACC_AIR=9;
+const PW=.36, PH_ST=1.78, PH_CR=.88;
+const EYE_ST=1.60, EYE_CR=.72;
+const COYOTE=.13, JBUF=.12, WALL_MAX=2.6;
+const RESPAWN_Y=-24;
+const SPAWN=new THREE.Vector3(0,.05,-2);
+
+// ─── Player state ─────────────────────────────────────────────
+const P={
+  pos:SPAWN.clone(), vel:new THREE.Vector3(),
+  yaw:0, pitch:0,
+  onGnd:false, prevGnd:false,
+  coyoteT:0, jbuf:0, _jp:false,
+  wallSide:0, wallT:0, wallJumped:false,
+  sliding:false, slideT:0, slideDir:new THREE.Vector3(),
+  stamina:1,
+  bobT:0, camRoll:0, landDip:0, armPhase:0,
+  isSprinting:false,
+  vaultT:0,     // > 0 = currently in vault animation
+  vaultFwd:new THREE.Vector3(),
+  vaultStartY:0,
+  vaultTargetY:0,
+  canVault:false, // for HUD indicator
+};
+
+let gameState='menu', runStart=0, lt=0;
+
+// ─── Input ────────────────────────────────────────────────────
+const K={};
+let mdx=0,mdy=0,locked=false;
+addEventListener('keydown',e=>{ K[e.code]=true;
+  if(['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); });
+addEventListener('keyup',e=>{ K[e.code]=false; });
+addEventListener('mousemove',e=>{ if(locked){mdx+=e.movementX;mdy+=e.movementY;} });
+document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===canvas; });
+
+// ─── Audio ────────────────────────────────────────────────────
+const AC=new(AudioContext||webkitAudioContext)();
+function tone(f,dur,type='sine',vol=.15,t0=0){
+  try{
+    const g=AC.createGain(); g.gain.setValueAtTime(vol,AC.currentTime+t0);
+    g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t0+dur);
+    const o=AC.createOscillator(); o.type=type; o.frequency.value=f;
+    o.connect(g); g.connect(AC.destination); o.start(AC.currentTime+t0); o.stop(AC.currentTime+t0+dur);
+  }catch(_){}
+}
+function sndJump(){  tone(260,.14,'sawtooth',.1); tone(400,.1,'sine',.07); }
+function sndLand(v){ tone(55+v*.5,.25,'sine',.28); tone(120,.08,'sine',.1); }
+function sndVault(){ tone(320,.1,'sine',.12); tone(520,.08,'sine',.08); }
+function sndSlide(){ tone(800,.08,'sawtooth',.08); }
+function sndWall(){  tone(650,.05,'sine',.05); }
+function sndFinish(){[523,659,784,880,1047].forEach((f,i)=>tone(f,.35,'sine',.22,i*.11));}
+let _stT=0;
+function sndStep(t,spr){ const iv=spr?.21:.36; if(t-_stT<iv)return; _stT=t;
+  tone(85+Math.random()*20,.07,'sine',.07); }
+
+// ─── Collision ────────────────────────────────────────────────
+function pBox(p,cr){
+  const h=cr?PH_CR:PH_ST;
+  return new THREE.Box3(
+    new THREE.Vector3(p.x-PW,p.y,    p.z-PW),
+    new THREE.Vector3(p.x+PW,p.y+h,  p.z+PW));
+}
+function hit(b){ for(const s of solidBoxes) if(b.intersectsBox(s)) return true; return false; }
+
+function tryStep(axis,amount,cr){
+  const np=P.pos.clone(); np[axis]+=amount;
+  if(!hit(pBox(np,cr))){ P.pos[axis]+=amount; return true; }
+  const up=P.pos.clone(); up.y+=.47;
+  if(!hit(pBox(up,cr))){
+    const np2=up.clone(); np2[axis]+=amount;
+    if(!hit(pBox(np2,cr))){ P.pos.y=up.y; P.pos[axis]+=amount; return true; }
+  }
+  return false;
+}
+
+function integrate(dt){
+  const cr=P.sliding; let gnd=false;
+  if(!tryStep('x',P.vel.x*dt,cr)) P.vel.x=0;
+  const ny=P.pos.y+P.vel.y*dt;
+  const ph=cr?PH_CR:PH_ST;
+  const by=new THREE.Box3(
+    new THREE.Vector3(P.pos.x-PW,ny,P.pos.z-PW),
+    new THREE.Vector3(P.pos.x+PW,ny+ph,P.pos.z+PW));
+  if(!hit(by)) P.pos.y=ny;
+  else{ if(P.vel.y<0) gnd=true; P.vel.y=0; }
+  if(!tryStep('z',P.vel.z*dt,cr)) P.vel.z=0;
+  return gnd;
+}
+
+function wallCheck(){
+  const h=P.sliding?PH_CR:PH_ST;
+  const my=P.pos.y+h*.55, mz=P.pos.z, probe=.78;
+  const rB=new THREE.Box3(
+    new THREE.Vector3(P.pos.x+PW+.03,my-.55,mz-.26),
+    new THREE.Vector3(P.pos.x+PW+probe,my+.55,mz+.26));
+  const lB=new THREE.Box3(
+    new THREE.Vector3(P.pos.x-PW-probe,my-.55,mz-.26),
+    new THREE.Vector3(P.pos.x-PW-.03,my+.55,mz+.26));
+  let r=false,l=false;
+  for(const s of solidBoxes){
+    if(!r&&rB.intersectsBox(s))r=true;
+    if(!l&&lB.intersectsBox(s))l=true;
+  }
+  return{r,l};
+}
+
+// ─── Vault detection ──────────────────────────────────────────
+function checkVault(fwd, hspd){
+  P.canVault=false;
+  if(P.sliding||P.vaultT>0||!P.onGnd||hspd<2.5) return false;
+  const d1=.5, d2=.9;
+  // probe box ahead at knee-to-chest height
+  const probe=new THREE.Box3(
+    new THREE.Vector3(P.pos.x+fwd.x*d1-PW*.8, P.pos.y+.42, P.pos.z+fwd.z*d1-PW*.8),
+    new THREE.Vector3(P.pos.x+fwd.x*d2+PW*.8, P.pos.y+1.25, P.pos.z+fwd.z*d2+PW*.8));
+  for(const sb of solidBoxes){
+    if(probe.intersectsBox(sb)){
+      const obstH=sb.max.y - P.pos.y;
+      if(obstH<.42||obstH>1.3) continue;
+      // Check clearance above obstacle
+      const clearBox=new THREE.Box3(
+        new THREE.Vector3(P.pos.x+fwd.x*d1-PW*.7, sb.max.y+.06, P.pos.z+fwd.z*d1-PW*.7),
+        new THREE.Vector3(P.pos.x+fwd.x*(d2+.8)+PW*.7, sb.max.y+PH_ST+.06, P.pos.z+fwd.z*(d2+.8)+PW*.7));
+      let clear=true;
+      for(const s2 of solidBoxes) if(clearBox.intersectsBox(s2)){clear=false;break;}
+      if(clear){ P.canVault=true; return true; }
+    }
+  }
+  return false;
+}
+
+function startVault(fwd, hspd, obstacleTop){
+  P.vaultT=1;
+  P.vaultFwd.copy(fwd);
+  P.vaultStartY=P.pos.y;
+  P.vaultTargetY=obstacleTop+.05;
+  P.vel.y=5.5+Math.min(hspd*.3,3);
+  P.vel.x=fwd.x*Math.max(hspd,7);
+  P.vel.z=fwd.z*Math.max(hspd,7);
+  P.onGnd=false;
+  P.landDip=-.08; // camera rises slightly = reaching-forward feel
+  sndVault();
+}
+
+// ─── Update ───────────────────────────────────────────────────
+function update(dt,now){
+  if(gameState!=='playing') return;
+
+  // Look
+  P.yaw-=mdx*.0017; mdx=0;
+  P.pitch-=mdy*.0017; mdy=0;
+  P.pitch=Math.max(-1.38,Math.min(1.38,P.pitch));
+
+  const fwd=new THREE.Vector3(-Math.sin(P.yaw),0,-Math.cos(P.yaw));
+  const rgt=new THREE.Vector3( Math.cos(P.yaw),0,-Math.sin(P.yaw));
+
+  const w=K.KeyW,s=K.KeyS,a=K.KeyA,d=K.KeyD;
+  const sprint=K.ShiftLeft||K.ShiftRight;
+  const crouch=K.ControlLeft||K.ControlRight;
+  const jump=K.Space;
+
+  if(jump&&!P._jp) P.jbuf=JBUF;
+  P._jp=jump; P.jbuf=Math.max(0,P.jbuf-dt);
+
+  const hspd=Math.sqrt(P.vel.x*P.vel.x+P.vel.z*P.vel.z);
+
+  // ── VAULT ──
+  if(P.vaultT>0){
+    P.vaultT=Math.max(0,P.vaultT-dt*2.8);
+    // Extra forward push during vault
+    P.vel.x=P.vaultFwd.x*Math.max(hspd,8);
+    P.vel.z=P.vaultFwd.z*Math.max(hspd,8);
+  }
+
+  // ── SLIDE ──
+  if(P.sliding){
+    P.slideT-=dt;
+    const decay=P.slideT/SLIDE_DUR*.4+.6;
+    P.vel.x=P.slideDir.x*SLIDE_SPD*decay;
+    P.vel.z=P.slideDir.z*SLIDE_SPD*decay;
+    if(P.slideT<=0||!P.onGnd) P.sliding=false;
+  }
+
+  // ── WALL RUN ──
+  const{r:wr,l:wl}=wallCheck();
+  if(!P.onGnd&&!P.sliding&&hspd>5&&P.stamina>0&&P.wallT<WALL_MAX){
+    if(wr&&!P.wallJumped) P.wallSide=1;
+    else if(wl&&!P.wallJumped) P.wallSide=-1;
+  }
+  if(P.wallSide===1&&!wr) P.wallSide=0;
+  if(P.wallSide===-1&&!wl) P.wallSide=0;
+  if(P.onGnd){ P.wallSide=0; P.wallJumped=false; P.wallT=0; }
+
+  if(P.wallSide!==0){
+    P.wallT+=dt; P.stamina=Math.max(0,P.stamina-dt/WALL_MAX);
+    if(P.stamina<=0||P.wallT>=WALL_MAX) P.wallSide=0;
+    else{
+      P.vel.y=Math.max(P.vel.y-WALL_GRAV*dt,-2.5);
+      const sp=Math.max(hspd,WALL_SPD*.85);
+      P.vel.x=fwd.x*sp; P.vel.z=fwd.z*sp;
+      sndWall();
+    }
+  } else if(!P.onGnd){
+    const g=P.vel.y>0?GRAV_UP:GRAV_DOWN;
+    P.vel.y-=g*dt; P.vel.y=Math.max(P.vel.y,-42);
+  }
+
+  // ── JUMP ──
+  const canJ=P.onGnd||P.coyoteT>0;
+  if(P.jbuf>0&&canJ&&!P.sliding&&P.vaultT<.5){
+    P.vel.y=JUMP_V; P.jbuf=0; P.coyoteT=0; P.onGnd=false;
+    sndJump(); if(AC.state==='suspended') AC.resume();
+  }
+  if(P.jbuf>0&&P.wallSide!==0){
+    P.vel.y=WALL_JV; P.vel.x=-P.wallSide*WALL_JH;
+    P.vel.z=fwd.z*WALL_SPD*.7;
+    P.wallSide=0; P.wallJumped=true; P.wallT=0; P.jbuf=0;
+    sndJump();
+  }
+
+  // ── SLIDE START ──
+  if(!P.sliding&&crouch&&P.onGnd&&hspd>WALK_V+1){
+    P.sliding=true; P.slideT=SLIDE_DUR;
+    P.slideDir.set(P.vel.x,0,P.vel.z).normalize();
+    sndSlide();
+  }
+
+  // ── AUTO VAULT ──
+  if(P.vaultT===0&&checkVault(fwd,hspd)){
+    // Find obstacle top Y
+    const probe=new THREE.Box3(
+      new THREE.Vector3(P.pos.x+fwd.x*.5-PW*.8,P.pos.y+.42,P.pos.z+fwd.z*.5-PW*.8),
+      new THREE.Vector3(P.pos.x+fwd.x*.9+PW*.8,P.pos.y+1.25,P.pos.z+fwd.z*.9+PW*.8));
+    for(const sb of solidBoxes){
+      if(probe.intersectsBox(sb)){
+        const obstH=sb.max.y-P.pos.y;
+        if(obstH>.42&&obstH<1.3){ startVault(fwd,hspd,sb.max.y); break; }
+      }
+    }
+  }
+
+  // ── MOVEMENT ──
+  if(!P.sliding&&P.vaultT<.5){
+    const tspd=sprint?SPRINT_V:crouch?WALK_V*.5:WALK_V;
+    const acc=P.onGnd?ACC_GND:ACC_AIR;
+    const fric=P.onGnd?FRIC_GND:.8;
+    let mx=0,mz=0;
+    if(w){mx+=fwd.x;mz+=fwd.z} if(s){mx-=fwd.x;mz-=fwd.z}
+    if(d){mx+=rgt.x;mz+=rgt.z} if(a){mx-=rgt.x;mz-=rgt.z}
+    const ml=Math.sqrt(mx*mx+mz*mz);
+    if(ml>0){mx/=ml;mz/=ml;
+      P.vel.x+=mx*acc*dt; P.vel.z+=mz*acc*dt;
+      const sp2=Math.sqrt(P.vel.x*P.vel.x+P.vel.z*P.vel.z);
+      if(sp2>tspd){P.vel.x*=tspd/sp2;P.vel.z*=tspd/sp2;}
+    } else {
+      const sp2=Math.sqrt(P.vel.x*P.vel.x+P.vel.z*P.vel.z);
+      const drop=fric*dt;
+      if(sp2>drop){const f=(sp2-drop)/sp2;P.vel.x*=f;P.vel.z*=f;}
+      else{P.vel.x=0;P.vel.z=0;}
+    }
+    P.isSprinting=sprint&&ml>0&&P.onGnd;
+  }
+
+  // ── INTEGRATE ──
+  P.prevGnd=P.onGnd;
+  P.onGnd=integrate(dt);
+
+  if(P.onGnd&&!P.prevGnd){
+    const impact=Math.abs(P.vel.y<-1?P.vel.y:0);
+    if(impact>2){
+      sndLand(impact);
+      P.landDip=Math.min(impact*.012,.14);
+      document.getElementById('flash').style.opacity=Math.min(impact*.015,.22);
+      setTimeout(()=>document.getElementById('flash').style.opacity='0',55);
+    }
+    P.stamina=Math.min(1,P.stamina+.3);
+    P.wallT=Math.max(0,P.wallT-1.5);
+    P.vaultT=0;
+  }
+  P.coyoteT=P.onGnd?COYOTE:Math.max(0,P.coyoteT-dt);
+  if(P.onGnd&&P.wallSide===0) P.stamina=Math.min(1,P.stamina+dt*.5);
+
+  // ── CAMERA ──
+  const moving=P.onGnd&&hspd>1;
+  if(moving){P.bobT+=dt*(P.isSprinting?14:9); sndStep(now,P.isSprinting);}
+  const bobA=P.sliding?.0:P.onGnd?.065:0;
+  const bobY=Math.sin(P.bobT)*bobA;
+  const bobX=Math.sin(P.bobT*.5)*bobA*.45;
+  P.landDip*=.80;
+
+  const strafeV=(a?1:d?-1:0);
+  const leanT=strafeV*.035+(P.wallSide===1?.22:P.wallSide===-1?-.22:0);
+  P.camRoll+=(leanT-P.camRoll)*Math.min(1,dt*9);
+
+  const eyeH=P.sliding?EYE_CR:EYE_ST;
+  cam.position.set(P.pos.x+bobX, P.pos.y+eyeH+bobY-P.landDip, P.pos.z);
+  cam.rotation.y=P.yaw; cam.rotation.x=P.pitch; cam.rotation.z=P.camRoll;
+
+  const fovT=P.isSprinting?87:P.sliding?90:hspd>8?81:76;
+  cam.fov+=(fovT-cam.fov)*Math.min(1,dt*7);
+  cam.updateProjectionMatrix();
+
+  // ── ARMS ──
+  P.armPhase+=dt*(P.isSprinting?13:moving?9:2);
+  const swA=moving?(P.isSprinting?.3:.18):.04;
+  const airL=P.onGnd?0:Math.max(0,-P.vel.y)*.004;
+  const dip=P.landDip*3.5;
+  const vaultLift=P.vaultT>0?.15:0;
+
+  rArm.rotation.x= Math.sin(P.armPhase)*swA+airL*.5+vaultLift;
+  lArm.rotation.x=-Math.sin(P.armPhase)*swA+airL*.5+vaultLift;
+  rArm.position.y=-(P.sliding?.18:.26)+Math.sin(P.armPhase)*swA*.1+dip+airL;
+  lArm.position.y=-(P.sliding?.18:.26)-Math.sin(P.armPhase)*swA*.1+dip+airL;
+  rArm.rotation.z=-P.camRoll*.6+(P.vaultT>0?-.25:0);
+  lArm.rotation.z=-P.camRoll*.6+(P.vaultT>0? .25:0);
+  if(P.wallSide===1)  rArm.rotation.z=-0.55;
+  if(P.wallSide===-1) lArm.rotation.z= 0.55;
+
+  // ── RESPAWN / FINISH ──
+  if(P.pos.y<RESPAWN_Y) respawn();
+  if(finishZone&&pBox(P.pos,P.sliding).intersectsBox(finishZone)) endRun();
+
+  hudUpdate(now-runStart,hspd);
+}
+
+function respawn(){
+  const fd=document.getElementById('ffade');
+  fd.style.transition='opacity .15s'; fd.style.opacity='1';
+  setTimeout(()=>{
+    P.pos.copy(SPAWN); P.vel.set(0,0,0);
+    P.yaw=0; P.pitch=0; P.onGnd=false;
+    P.wallSide=0; P.wallT=0; P.sliding=false;
+    P.stamina=1; P.landDip=0; P.vaultT=0;
+    fd.style.transition='opacity .45s'; fd.style.opacity='0';
+  },220);
+}
+
+function endRun(){
+  if(gameState!=='playing') return;
+  gameState='finished'; sndFinish();
+  const el=(performance.now()/1000)-runStart;
+  const mm=Math.floor(el/60).toString().padStart(2,'0');
+  const ss=Math.floor(el%60).toString().padStart(2,'0');
+  const ms=Math.floor((el%1)*1000).toString().padStart(3,'0');
+  document.getElementById('ftime').textContent=`${mm}:${ss}.${ms}`;
+  document.getElementById('fgrd').textContent=
+    el<55?'S — Ghost Runner':el<85?'A — Clean Run':el<120?'B — Solid Pace':'C — Keep Training';
+  document.getElementById('fin').style.display='flex';
+  document.exitPointerLock();
+}
+
+// ─── HUD ─────────────────────────────────────────────────────
+function hudUpdate(el,hspd){
+  const mm=Math.floor(el/60).toString().padStart(2,'0');
+  const ss=Math.floor(el%60).toString().padStart(2,'0');
+  const ms=Math.floor((el%1)*1000).toString().padStart(3,'0');
+  document.getElementById('timer').textContent=`${mm}:${ss}.${ms}`;
+  document.getElementById('wfill').style.height=
+    (P.wallSide?Math.max(0,(1-P.wallT/WALL_MAX)*100):0)+'%';
+  document.getElementById('sfill').style.width=(P.stamina*100)+'%';
+  const txt=P.wallSide?'WALL RUN':P.vaultT>0?'VAULT':P.sliding?'SLIDE':P.isSprinting?'SPRINT':'';
+  const lbl=document.getElementById('lbl');
+  lbl.textContent=txt; lbl.style.opacity=txt?'1':'0';
+  document.getElementById('vign').style.opacity=(P.isSprinting||hspd>10)?.7:hspd>6?.3:'0';
+  document.getElementById('aber').style.opacity=P.isSprinting?'1':'0';
+  const vi=document.getElementById('vault-ind');
+  if(P.canVault&&!P.vaultT) vi.classList.add('show'); else vi.classList.remove('show');
+}
+
+// ─── Loop ────────────────────────────────────────────────────
+function loop(ts){
+  requestAnimationFrame(loop);
+  const now=ts/1000, dt=Math.min(now-lt,.05); lt=now;
+  if(gameState==='playing') update(dt,now);
+  R.render(scene,cam);
+}
+
+// ─── Init ────────────────────────────────────────────────────
+buildLevel();
+cam.position.copy(SPAWN); cam.position.y+=EYE_ST;
+requestAnimationFrame(ts=>{ lt=ts/1000; requestAnimationFrame(loop); });
+
+document.getElementById('sbtn').addEventListener('click',()=>{
+  document.getElementById('menu').style.display='none';
+  gameState='playing'; runStart=performance.now()/1000;
+  canvas.requestPointerLock();
+  if(AC.state==='suspended') AC.resume();
+});
+canvas.addEventListener('click',()=>{
+  if(gameState==='playing'&&!locked) canvas.requestPointerLock();
+});
+addEventListener('resize',()=>{
+  R.setSize(innerWidth,innerHeight);
+  cam.aspect=innerWidth/innerHeight;
+  cam.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>
