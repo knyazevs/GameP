@@ -262,13 +262,20 @@ const _bkMat     = new THREE.MeshBasicMaterial({color:0x000000});
 const _savedMats = new Map();
 
 function darkenNonBloom(o){
-  if(!o.isMesh||_bloomSet.has(o)||o.userData.noBloom) return;
+  if(!o.isMesh||_bloomSet.has(o)) return;
+  if(o.userData.noBloom){_savedMats.set(o.uuid+'v',o.visible);o.visible=false;return;}
   _savedMats.set(o.uuid, o.material);
   o.material = _bkMat;
 }
 function restoreMats(o){
+  if(!o.isMesh) return;
+  if(o.userData.noBloom){
+    const v=_savedMats.get(o.uuid+'v');
+    if(v!==undefined){o.visible=v;_savedMats.delete(o.uuid+'v');}
+    return;
+  }
   const m=_savedMats.get(o.uuid);
-  if(m){o.material=m; _savedMats.delete(o.uuid);}
+  if(m){o.material=m;_savedMats.delete(o.uuid);}
 }
 
 // Bloom composer → renders only red objects → outputs to texture
@@ -333,30 +340,59 @@ const gradePass = new THREE.ShaderPass(GradeShader);
 gradePass.renderToScreen = true;
 finalComposer.addPass(gradePass);
 
-// ─── Window tile texture ──────────────────────────────────────
-function makeWinTile(){
-  const S=128,c=document.createElement('canvas');
-  c.width=c.height=S;
+// ─── Window tile textures (3 variants) ───────────────────────
+function makeWinOffice(){   // white concrete + rectangular windows
+  const S=128,c=document.createElement('canvas'); c.width=c.height=S;
   const x=c.getContext('2d');
-  x.fillStyle='#f2eeea'; x.fillRect(0,0,S,S);
-  x.fillStyle='#d4d0c8'; x.fillRect(0,0,S,5);
-  const mx=12,my=14,mw=S-24,mh=S-26;
-  x.fillStyle='#7898b2'; x.fillRect(mx,my,mw,mh);
+  x.fillStyle='#ede9e2'; x.fillRect(0,0,S,S);
+  x.fillStyle='#d8d4cc'; x.fillRect(0,0,S,6);x.fillRect(0,S-6,S,6);
+  const mx=14,my=10,mw=S-28,mh=S-18;
+  x.fillStyle='#7090a8'; x.fillRect(mx,my,mw,mh);
   const g=x.createLinearGradient(mx,my,mx+mw,my+mh);
-  g.addColorStop(0,'rgba(200,225,245,0.38)');g.addColorStop(1,'rgba(60,110,160,0.05)');
+  g.addColorStop(0,'rgba(210,230,248,0.42)');g.addColorStop(1,'rgba(50,90,140,0.06)');
   x.fillStyle=g; x.fillRect(mx,my,mw,mh);
-  x.strokeStyle='#c4c0b8'; x.lineWidth=1.5; x.strokeRect(mx,my,mw,mh);
-  x.strokeStyle='#c8c4bc'; x.lineWidth=1;
+  x.strokeStyle='#b8b4ac'; x.lineWidth=1.5; x.strokeRect(mx,my,mw,mh);
+  x.strokeStyle='#c0bcb4'; x.lineWidth=1;
   x.beginPath();x.moveTo(S/2,my);x.lineTo(S/2,my+mh);x.stroke();
   x.beginPath();x.moveTo(mx,my+mh*.45);x.lineTo(mx+mw,my+mh*.45);x.stroke();
-  const t=new THREE.CanvasTexture(c);
-  t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
 }
-const WIN_TILE=makeWinTile();
-function facadeMat(cols,rows){
-  const t=WIN_TILE.clone(); t.repeat.set(cols,rows);
+function makeWinGlass(){    // curtain-wall glass tower — almost full glass panel
+  const S=128,c=document.createElement('canvas'); c.width=c.height=S;
+  const x=c.getContext('2d');
+  x.fillStyle='#cce4f0'; x.fillRect(0,0,S,S);
+  const g=x.createLinearGradient(0,0,S,S);
+  g.addColorStop(0,'rgba(200,230,255,0.55)');g.addColorStop(1,'rgba(80,140,190,0.18)');
+  x.fillStyle=g; x.fillRect(4,4,S-8,S-8);
+  x.strokeStyle='#9ab8cc'; x.lineWidth=4;
+  x.strokeRect(0,0,S,S); // thick frame
+  x.strokeStyle='rgba(180,210,230,0.5)'; x.lineWidth=1;
+  x.beginPath();x.moveTo(S/2,0);x.lineTo(S/2,S);x.stroke();
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
+}
+function makeWinResi(){     // residential: two small windows per tile, warm tones
+  const S=128,c=document.createElement('canvas'); c.width=c.height=S;
+  const x=c.getContext('2d');
+  x.fillStyle='#e8e0d4'; x.fillRect(0,0,S,S);
+  // brick-hint rows
+  for(let row=0;row<8;row++){x.fillStyle=row%2?'#ddd7cc':'#d4cfc4';x.fillRect(0,row*(S/8),S,S/8+.5);}
+  // two windows
+  [[14,18,40,72],[74,18,40,72]].forEach(([wx,wy,ww,wh])=>{
+    x.fillStyle='#6080a0'; x.fillRect(wx,wy,ww,wh);
+    const g=x.createLinearGradient(wx,wy,wx+ww,wy+wh);
+    g.addColorStop(0,'rgba(200,220,240,0.5)');g.addColorStop(1,'rgba(40,80,130,0.05)');
+    x.fillStyle=g; x.fillRect(wx,wy,ww,wh);
+    x.strokeStyle='#aaa298'; x.lineWidth=2; x.strokeRect(wx,wy,ww,wh);
+    x.strokeStyle='#b8b0a8'; x.lineWidth=1;
+    x.beginPath();x.moveTo(wx,wy+wh/2);x.lineTo(wx+ww,wy+wh/2);x.stroke();
+  });
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
+}
+const WIN_TILES=[makeWinOffice(),makeWinGlass(),makeWinResi()];
+function facadeMat(cols,rows,type=0){
+  const t=WIN_TILES[type%3].clone(); t.repeat.set(cols,rows);
   t.wrapS=t.wrapT=THREE.RepeatWrapping; t.needsUpdate=true;
-  return new THREE.MeshLambertMaterial({map:t});
+  return new THREE.MeshLambertMaterial({map:t,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 }
 
 // ─── Materials ────────────────────────────────────────────────
@@ -399,31 +435,43 @@ function cyl(cx,cy,cz,rt,rb,h,mat,s=12){
 }
 function pl(cx,cy,cz,w,h,mat,ry=0){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
-  m.position.set(cx,cy,cz); m.rotation.y=ry; m.receiveShadow=true; scene.add(m); return m;
+  m.position.set(cx,cy,cz); m.rotation.y=ry; m.receiveShadow=true;
+  m.userData.noBloom=true; scene.add(m); return m;
 }
 
 // ─── Building / Prop helpers ──────────────────────────────────
 const GND=-36, SLAB=2.8, FH=3.6;
+const _shadowMat=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28,depthWrite:false});
+function contactShadow(cx,cy,cz,w,d){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),_shadowMat);
+  m.rotation.x=-Math.PI/2; m.position.set(cx,cy+.01,cz);
+  m.userData.noBloom=true; scene.add(m);
+}
 function building(cx,roofY,cz,w,d,opts={}){
-  const{mat=M.white,wc,wcz}=opts;
+  const{mat=M.white,wc,wcz,ftype=0}=opts;
   const bTop=roofY-SLAB, bH=bTop-GND, bCY=GND+bH/2;
+  const totalH=roofY-GND;
   const cols=wc||Math.max(2,Math.round(w/3.8)), colsZ=wcz||Math.max(2,Math.round(d/3.8));
   const rows=Math.max(3,Math.round(bH/FH));
-  decor(cx,bCY,cz,w,bH,d,mat);
-  const mf=facadeMat(cols,rows), ms=facadeMat(colsZ,rows), e=0.04;
+  // Single unified box — eliminates coplanar Z-fighting between body and slab
+  solid(cx,GND+totalH/2,cz,w,totalH,d,mat);
+  const mf=facadeMat(cols,rows,ftype), ms=facadeMat(colsZ,rows,ftype), e=0.08;
   pl(cx,bCY,cz-d/2-e,w,bH,mf,0); pl(cx,bCY,cz+d/2+e,w,bH,mf,Math.PI);
   pl(cx-w/2-e,bCY,cz,d,bH,ms,Math.PI/2); pl(cx+w/2+e,bCY,cz,d,bH,ms,-Math.PI/2);
-  decor(cx,bTop+.15,cz,w+.5,.3,d+.5,M.ltG);
-  solid(cx,roofY-SLAB/2,cz,w,SLAB,d,mat);
+  decor(cx,bTop+.12,cz,w+.5,.25,d+.5,M.ltG); // cornice
 }
 function bgBldg(cx,roofY,cz,w,d,mat){
   const bH=roofY-GND; decor(cx,GND+bH/2,cz,w,bH,d,mat);
   decor(cx,roofY-.3,cz,w+.4,.35,d+.4,M.ltG);
+  // glass strips proud of surface (e=0.12) to avoid Z-fighting
+  const gMat=new THREE.MeshLambertMaterial({color:0x8ab4cc,transparent:true,opacity:.28,
+    side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   for(let y=GND+FH*.7;y<roofY-2;y+=FH){
-    decor(cx,y,cz-d/2-.03,w*.82,FH*.6,.1,M.glass);
-    decor(cx,y,cz+d/2+.03,w*.82,FH*.6,.1,M.glass);
+    decor(cx,y,cz-d/2-.12,w*.82,FH*.6,.08,gMat);
+    decor(cx,y,cz+d/2+.12,w*.82,FH*.6,.08,gMat);
   }
 }
+const _fanMeshes=[];
 function acUnit(cx,cy,cz,w=3,h=1.5,d=2.2,r=0){
   const g=new THREE.Group(); g.position.set(cx,cy,cz); g.rotation.y=r; scene.add(g);
   const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M.ltG);
@@ -432,6 +480,15 @@ function acUnit(cx,cy,cz,w=3,h=1.5,d=2.2,r=0){
     s.position.set(0,h*.25+i*h*.14,0);s.rotation.x=.25;g.add(s);}
   const fan=new THREE.Mesh(new THREE.CylinderGeometry(.5,.55,.3,10),M.gray);
   fan.position.set(0,h+.15,0); g.add(fan);
+  // fan blades in own sub-group so we can spin it
+  const fanSpinner=new THREE.Group(); fanSpinner.position.set(0,h+.3,0); g.add(fanSpinner);
+  for(let i=0;i<3;i++){
+    const bl=new THREE.Mesh(new THREE.BoxGeometry(.38,.04,.1),M.dkMet);
+    bl.position.set(Math.sin(i*Math.PI*2/3)*.2,0,Math.cos(i*Math.PI*2/3)*.2);
+    bl.rotation.y=i*Math.PI*2/3; fanSpinner.add(bl);
+  }
+  _fanMeshes.push({spinner:fanSpinner,speed:3+Math.random()*5});
+  contactShadow(cx,cy,cz,w+.4,d+.4);
   solidBoxes.push(new THREE.Box3(new THREE.Vector3(cx-w/2,cy,cz-d/2),new THREE.Vector3(cx+w/2,cy+h+.35,cz+d/2)));
 }
 function waterTower(cx,cy,cz){
@@ -469,6 +526,70 @@ function duct(cx,cy,cz,w,d){
   decor(cx,cy+h+.03,cz,w+.06,.06,d+.06,M.dkG);
 }
 
+// ─── Street-level props ───────────────────────────────────────
+function parkedCar(cx,cy,cz,r=0){
+  const g=new THREE.Group(); g.position.set(cx,cy,cz); g.rotation.y=r; scene.add(g);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2.0,.7,4.2),$(0x4a5060));
+  body.position.y=.55; body.castShadow=true; g.add(body);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(1.7,.55,2.4),$(0x3a4050));
+  cab.position.set(-.1,1.05,-.3); g.add(cab);
+  // wheels
+  for(const[wx,wz] of [[.85,.7],[.85,-.7],[-.85,.7],[-.85,-.7]]){
+    const wh=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.22,12),M.dkMet);
+    wh.rotation.z=Math.PI/2; wh.position.set(wx,.28,wz); g.add(wh);
+  }
+  // windshield hint
+  const ws=new THREE.Mesh(new THREE.BoxGeometry(1.55,.4,1.55*.05),M.glass);
+  ws.position.set(-.1,.98,.92); ws.rotation.x=-.3; g.add(ws);
+}
+function tree(cx,cy,cz){
+  const g=new THREE.Group(); g.position.set(cx,cy,cz); scene.add(g);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,2.2,8),$(0x4a3828));
+  trunk.position.y=1.1; g.add(trunk);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(1.4,8,6),$(0x3d5c2a));
+  top.position.y=3.0; top.scale.y=1.25; g.add(top);
+  const top2=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),$(0x4a6a32));
+  top2.position.set(.3,3.9,-.2); g.add(top2);
+}
+function buildingWire(ax,ay,az,bx,by,bz){
+  const pts=[new THREE.Vector3(ax,ay,az),
+    new THREE.Vector3((ax+bx)/2,Math.min(ay,by)-.8,(az+bz)/2),
+    new THREE.Vector3(bx,by,bz)];
+  const curve=new THREE.CatmullRomCurve3(pts);
+  const geo=new THREE.TubeGeometry(curve,12,.022,5,false);
+  const m=new THREE.Mesh(geo,M.dkMet); m.userData.noBloom=true; scene.add(m);
+}
+const _antLights=[];
+function antenna(cx,cy,cz,h=6){
+  const pole=cyl(cx,cy+h/2,cz,.04,.06,h,M.dkMet,6);
+  // crossbars
+  for(let i=1;i<3;i++) decor(cx,cy+h*.3*i,cz,h*.22,.03,.03,M.dkMet);
+  // blinking red light at top — use a shared material so we can animate emissive
+  const lMat=new THREE.MeshLambertMaterial({color:0xff2010,emissive:0xff1000,emissiveIntensity:2.5});
+  const light=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),lMat);
+  light.position.set(cx,cy+h+.1,cz); scene.add(light);
+  _bloomSet.add(light);
+  _antLights.push({mesh:light,mat:lMat,phase:Math.random()*Math.PI*2});
+}
+const _clouds=[];
+function makeClouds(){
+  const cMat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.72,depthWrite:false});
+  for(let i=0;i<18;i++){
+    const g=new THREE.Group();
+    const x=(Math.random()-.5)*500, y=45+Math.random()*35, z=-40-Math.random()*400;
+    g.position.set(x,y,z);
+    const n=3+Math.floor(Math.random()*3);
+    for(let j=0;j<n;j++){
+      const s=new THREE.Mesh(new THREE.SphereGeometry(6+Math.random()*8,7,5),cMat);
+      s.position.set((Math.random()-.5)*14,Math.random()*4,(Math.random()-.5)*10);
+      s.scale.set(1+Math.random()*.5,.55+Math.random()*.25,1);
+      s.userData.noBloom=true; g.add(s);
+    }
+    scene.add(g);
+    _clouds.push({g,spd:.4+Math.random()*.5});
+  }
+}
+
 // ─── Level ───────────────────────────────────────────────────
 let finishZone;
 function buildLevel(){
@@ -480,7 +601,7 @@ function buildLevel(){
   grass.userData.noBloom=true; scene.add(grass);
 
   // ── BUILDING 1 — START ROOFTOP ──────────────────────
-  building(0,0,-13,26,26,{wc:6,wcz:6});
+  building(0,0,-13,26,26,{wc:6,wcz:6,ftype:0});
   parapet(0,0,-13,26,26,.9);
   acUnit(-6,0,-5,3.5,1.5,2.5); acUnit(5,0,-8,2.8,1.4,2); acUnit(-7,0,-18,4,1.7,2.8);
   skylight(4,0,-5); waterTower(9,0,-9); satDish(-9,0,-12,.6);
@@ -489,52 +610,62 @@ function buildLevel(){
   decor(-8,.95,-25.8,.12,1,.12,M.metal); decor(8,.95,-25.8,.12,1,.12,M.metal);
   decor(0,1.45,-25.8,16,.07,.07,M.metal);
   bgBldg(-22,28,-13,14,26,$(0xeceae4)); waterTower(-22,28,-13);
+  antenna(-22,28,-9,7);
 
   // ── BUILDING 2 ──────────────────────────────────────
-  building(0,-.5,-38,17,16,{wc:4,wcz:4});
+  building(0,-.5,-38,17,16,{wc:4,wcz:4,ftype:2});
   parapet(0,-.5,-38,17,16,.85);
   acUnit(-3,-.5,-33,2.5,1.3,2); duct(-3,-.5,-38,5,1.8); duct(3,-.5,-41,3.5,1.2);
   ventStack(5,-.5,-35,2); vaultRail(0,-.5,-45.3,11,'x');
   bgBldg(16,24,-38,12,16,$(0xd8d4cc)); bgBldg(-16,18,-38,12,16,$(0xe0dbd4));
   satDish(16,24,-38,.4);
+  buildingWire(-9,0,-5,  16,24,-38);   // wire: bldg1 roof → bldg2 bg
+  buildingWire(9,0,-5,   -16,18,-38);
 
   // ── WALL-RUN CORRIDOR ───────────────────────────────
   solid(0,-.95,-62,6.4,1.1,24,M.white); solid(0,-.62,-50.6,6.4,.22,.5,M.white);
-  building(-9,14,-62,12,24,{wc:3,wcz:6,mat:M.white});
+  building(-9,14,-62,12,24,{wc:3,wcz:6,mat:M.white,ftype:1});
   bSolid(-3.45,4,-62,.7,10,24,M.red);
-  building(9,14,-62,12,24,{wc:3,wcz:6,mat:M.white});
+  building(9,14,-62,12,24,{wc:3,wcz:6,mat:M.white,ftype:1});
   bSolid(3.45,4,-62,.7,10,24,M.red);
   acUnit(-9,14,-55,3.5,1.5,2.5); acUnit(-9,14,-68,4,1.7,3);
   waterTower(-9,14,-62); ventStack(-9,14,-58,2.5); ventStack(9,14,-66,2.5);
   acUnit(9,14,-57,3,1.5,2); skylight(9,14,-64);
   decor(0,9,-62,.04,.04,24,M.dkMet);
   vaultRail(0,-.5,-73.8,5,'x');
+  buildingWire(-15,14,-62,  15,14,-62);  // wire across corridor
 
   // ── BUILDING 3 — ELEVATED ───────────────────────────
-  building(0,1.5,-90,20,18,{wc:5,wcz:4}); parapet(0,1.5,-90,20,18,.85);
+  building(0,1.5,-90,20,18,{wc:5,wcz:4,ftype:0}); parapet(0,1.5,-90,20,18,.85);
   duct(0,1.5,-83,6,1.5); duct(-5,1.5,-88,3,1.2); duct(5,1.5,-93,3,1.2);
   vaultRail(-3,1.5,-86,5,'x'); vaultRail(3,1.5,-92,5,'x');
   acUnit(-7,1.5,-87,3,1.6,2.5); ventStack(-7,1.5,-95,2.2); ventStack(7,1.5,-83,1.8);
   skylight(6,1.5,-90); vaultRail(0,1.5,-98.5,12,'x');
   bgBldg(-18,30,-90,14,18,$(0xdedad4)); bgBldg(18,22,-90,14,18,$(0xe8e4de));
   waterTower(-18,30,-90); satDish(18,22,-90,1.2);
+  buildingWire(-18,30,-90,  9,14,-62);
 
   // ── STAIR CLIMB ─────────────────────────────────────
-  building(0,1,-111,14,10,{wc:3,wcz:2}); building(0,3.5,-122,12,8,{wc:3,wcz:2});
-  building(0,6,-131,10,6,{wc:2,wcz:2});
+  building(0,1,-111,14,10,{wc:3,wcz:2,ftype:2}); building(0,3.5,-122,12,8,{wc:3,wcz:2,ftype:2});
+  building(0,6,-131,10,6,{wc:2,wcz:2,ftype:2});
   vaultRail(0,1,-115.5,8,'x'); vaultRail(0,3.5,-126.5,8,'x'); vaultRail(0,6,-133.8,7,'x');
   acUnit(-3,1,-108,2.5,1.2,2); ventStack(3,3.5,-120,2);
 
   // ── BUILDING 5 — SUMMIT ─────────────────────────────
-  building(0,6,-148,26,22,{wc:6,wcz:5}); parapet(0,6,-148,26,22,.9);
+  building(0,6,-148,26,22,{wc:6,wcz:5,ftype:0}); parapet(0,6,-148,26,22,.9);
   acUnit(-7,6,-141,4,1.7,3); acUnit(6,6,-151,3.5,1.5,2.5);
   duct(-4,6,-147,5,1.8); duct(4,6,-153,4,1.5);
   waterTower(9,6,-142); waterTower(-9,6,-155); skylight(0,6,-148);
   satDish(7,6,-158,2.2); ventStack(-5,6,-156,2.2); ventStack(3,6,-143,1.8);
+  antenna(0,6,-148,9);  // tall blinking antenna on summit
   bgBldg(-20,44,-148,16,22,$(0xe8e4de)); bgBldg(20,36,-148,16,22,$(0xf0ece6));
   waterTower(-20,44,-148); waterTower(20,36,-148);
   bgBldg(-50,55,-148,22,24,$(0xccc8c2)); bgBldg(50,48,-148,22,24,$(0xd0ccc6));
   bgBldg(0,65,-220,28,28,$(0xc8c4be));
+  antenna(-50,55,-148,10); antenna(50,48,-148,8);
+  buildingWire(-20,44,-148,  20,36,-148);
+  buildingWire(0,6,-148,   -20,44,-148);
+  buildingWire(0,6,-148,    20,36,-148);
 
   // ── FINISH ARCH ─────────────────────────────────────
   bDecor(-4.5,9.5,-159,.7,7,1.6,M.redHot);
@@ -542,6 +673,16 @@ function buildLevel(){
   bDecor(0,13.1,-159,9.8,.75,1.6,M.redHot);
   for(let i=0;i<5;i++) bDecor(0,6.2+i*.65,-159.3,8,.05,.05,M.redHot);
   finishZone=new THREE.Box3(new THREE.Vector3(-5,5,-162),new THREE.Vector3(5,14,-157));
+
+  // ── STREET LEVEL ─────────────────────────────────────
+  parkedCar(-14,GND,-30,0); parkedCar(-14,GND,-40,0); parkedCar(14,GND,-55,Math.PI);
+  parkedCar(-14,GND,-70,0); parkedCar(14,GND,-85,Math.PI); parkedCar(-14,GND,-100,0);
+  parkedCar(14,GND,-120,Math.PI); parkedCar(-14,GND,-135,0); parkedCar(12,GND,-145,Math.PI);
+  tree(-18,GND,-20); tree(-18,GND,-35); tree(18,GND,-25); tree(18,GND,-45);
+  tree(-18,GND,-75); tree(18,GND,-80); tree(-18,GND,-105); tree(18,GND,-115);
+  tree(-18,GND,-130); tree(18,GND,-140);
+
+  makeClouds();
 }
 
 // ─── Arms ─────────────────────────────────────────────────────
@@ -580,6 +721,7 @@ const P={
   sliding:false,slideT:0,slideDir:new THREE.Vector3(),
   stamina:1,bobT:0,camRoll:0,landDip:0,armPhase:0,
   isSprinting:false,vaultT:0,vaultFwd:new THREE.Vector3(),canVault:false,
+  ledgeGrab:false,ledgeY:0,ledgeFwd:new THREE.Vector3(),ledgeT:0,ledgeStartY:0,
 };
 let gameState='menu',runStart=0,lt=0,menuT=0;
 
@@ -593,19 +735,16 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 
 // ─── Audio ────────────────────────────────────────────────────
 const AC=new(AudioContext||webkitAudioContext)();
+// Use HTMLAudioElement — works with file:// protocol unlike fetch()
 const aBufs={};
-async function loadAudio(name,url){
-  try{
-    const ab=await(await fetch(url)).arrayBuffer();
-    aBufs[name]=await AC.decodeAudioData(ab);
-  }catch(e){console.warn('Audio:',url,e);}
+function loadAudio(name,url){
+  const a=new Audio(url); a.preload='auto'; aBufs[name]=a;
 }
 function playBuf(name,vol=0.85){
-  const b=aBufs[name]; if(!b)return false;
+  const a=aBufs[name]; if(!a)return false;
   if(AC.state==='suspended')AC.resume();
-  const s=AC.createBufferSource(),g=AC.createGain();
-  s.buffer=b; g.gain.value=vol;
-  s.connect(g); g.connect(AC.destination); s.start(); return true;
+  const snd=a.cloneNode(); snd.volume=vol;
+  snd.play().catch(()=>{}); return true;
 }
 function tone(f,dur,type='sine',vol=.15,t0=0){
   try{
@@ -691,6 +830,31 @@ function startVault(fwd,hspd){
   P.onGnd=false; P.landDip=-.08; sndVault();
 }
 
+// ─── Ledge grab ───────────────────────────────────────────────
+function checkLedge(fwd){
+  if(P.vel.y>2)return; // not when jumping up fast
+  const rng=.65,handY=P.pos.y+PH_ST;
+  for(const sb of solidBoxes){
+    const lt=sb.max.y;
+    if(lt<P.pos.y+1.2||lt>handY+.5)continue; // ledge top must be in arm-reach range
+    const px=P.pos.x+fwd.x*rng,pz=P.pos.z+fwd.z*rng;
+    if(px<sb.min.x-.25||px>sb.max.x+.25)continue;
+    if(pz<sb.min.z-.25||pz>sb.max.z+.25)continue;
+    // Check clearance above ledge for pull-up destination
+    let ok=true;
+    const dx=P.pos.x+fwd.x*.5,dz=P.pos.z+fwd.z*.5;
+    for(const s2 of solidBoxes){
+      if(s2===sb)continue;
+      if(dx>s2.min.x-PW&&dx<s2.max.x+PW&&dz>s2.min.z-PW&&dz<s2.max.z+PW&&
+         lt<s2.max.y&&lt+PH_ST+.1>s2.min.y){ok=false;break;}
+    }
+    if(!ok)continue;
+    P.ledgeGrab=true;P.ledgeY=lt;P.ledgeFwd.copy(fwd);
+    P.ledgeT=0;P.pos.y=lt-PH_ST-.02;P.vel.set(0,0,0);
+    return;
+  }
+}
+
 // ─── Update (game) ────────────────────────────────────────────
 function update(dt,now){
   if(gameState!=='playing')return;
@@ -710,10 +874,45 @@ function update(dt,now){
 
   const{r:wr,l:wl}=wallCheck();
   if(!P.onGnd&&!P.sliding&&hspd>5&&P.stamina>0&&P.wallT<WALL_MAX){
-    if(wr&&!P.wallJumped)P.wallSide=1; else if(wl&&!P.wallJumped)P.wallSide=-1;
+    if(wr&&d&&!P.wallJumped)P.wallSide=1; else if(wl&&a&&!P.wallJumped)P.wallSide=-1;
   }
   if(P.wallSide===1&&!wr)P.wallSide=0; if(P.wallSide===-1&&!wl)P.wallSide=0;
-  if(P.onGnd){P.wallSide=0;P.wallJumped=false;P.wallT=0;}
+  if(P.onGnd){P.wallSide=0;P.wallJumped=false;P.wallT=0;P.ledgeGrab=false;P.ledgeT=0;}
+
+  // Check ledge grab when airborne, not wall-running, not vaulting
+  if(!P.ledgeGrab&&!P.onGnd&&P.wallSide===0&&!P.sliding&&P.vaultT===0){checkLedge(fwd);}
+
+  // ── Ledge hang / pull-up ──────────────────────────────
+  if(P.ledgeGrab){
+    P.vel.set(0,0,0);
+    if(P.ledgeT>0){
+      P.ledgeT=Math.min(1,P.ledgeT+dt*2.8);
+      const ease=P.ledgeT*P.ledgeT*(3-2*P.ledgeT); // smoothstep
+      P.pos.y=P.ledgeStartY+(P.ledgeY+.15-P.ledgeStartY)*ease;
+      if(P.ledgeT>=1){
+        P.pos.y=P.ledgeY+.15;P.pos.x+=P.ledgeFwd.x*.4;P.pos.z+=P.ledgeFwd.z*.4;
+        P.vel.x=P.ledgeFwd.x*3;P.vel.z=P.ledgeFwd.z*3;P.vel.y=0;
+        P.ledgeGrab=false;P.ledgeT=0;P.onGnd=false;
+      }
+    } else {
+      P.pos.y=P.ledgeY-PH_ST-.02;
+      if(P.jbuf>0||w){P.ledgeStartY=P.pos.y;P.ledgeT=.001;P.jbuf=0;sndJump();}
+      else if(s){P.ledgeGrab=false;P.vel.y=-1.5;}
+    }
+    // Camera + arms in ledge state
+    P.landDip*=.80;P.camRoll+=(0-P.camRoll)*Math.min(1,dt*9);
+    cam.position.set(P.pos.x,P.pos.y+EYE_ST,P.pos.z);
+    cam.rotation.y=P.yaw;cam.rotation.x=P.pitch;cam.rotation.z=P.camRoll;
+    cam.fov+=(76-cam.fov)*Math.min(1,dt*7);cam.updateProjectionMatrix();
+    P.armPhase+=dt*2;
+    rArm.rotation.x=-0.55;lArm.rotation.x=-0.55;
+    rArm.position.y=-.05;lArm.position.y=-.05;
+    rArm.rotation.z=0.35;lArm.rotation.z=-0.35;
+    if(P.pos.y<RESPAWN_Y)respawn();
+    if(finishZone&&pBox(P.pos,false).intersectsBox(finishZone))endRun();
+    hudUpdate(now-runStart,0);
+    return;
+  }
 
   if(P.wallSide!==0){
     P.wallT+=dt; P.stamina=Math.max(0,P.stamina-dt/WALL_MAX);
@@ -803,6 +1002,7 @@ function respawn(){
   setTimeout(()=>{
     P.pos.copy(SPAWN);P.vel.set(0,0,0);P.yaw=0;P.pitch=0;P.onGnd=false;
     P.wallSide=0;P.wallT=0;P.sliding=false;P.stamina=1;P.landDip=0;P.vaultT=0;
+    P.ledgeGrab=false;P.ledgeT=0;
     fd.style.transition='opacity .45s';fd.style.opacity='0';
   },220);
 }
@@ -825,9 +1025,17 @@ function hudUpdate(el,hspd){
   document.getElementById('timer').textContent=`${mm}:${ss}.${ms}`;
   document.getElementById('wfill').style.height=(P.wallSide?Math.max(0,(1-P.wallT/WALL_MAX)*100):0)+'%';
   document.getElementById('sfill').style.width=(P.stamina*100)+'%';
-  const txt=P.wallSide?'WALL RUN':P.vaultT>0?'VAULT':P.sliding?'SLIDE':P.isSprinting?'SPRINT':'';
+  const txt=P.ledgeGrab?(P.ledgeT>0?'CLIMB':'LEDGE GRAB'):P.wallSide?'WALL RUN':P.vaultT>0?'VAULT':P.sliding?'SLIDE':P.isSprinting?'SPRINT':'';
   const lbl=document.getElementById('lbl'); lbl.textContent=txt; lbl.style.opacity=txt?'1':'0';
-  document.getElementById('vign').style.opacity=(P.isSprinting||hspd>10)?.7:hspd>6?.3:'0';
+  const vign=document.getElementById('vign');
+  if(P.stamina<0.2&&gameState==='playing'){
+    const pulse=.5+.5*Math.sin(performance.now()*.006);
+    vign.style.opacity=(0.4+pulse*0.35).toFixed(2);
+    vign.style.background='radial-gradient(ellipse at center,transparent 30%,rgba(180,10,0,'+(.45+pulse*.25).toFixed(2)+') 100%)';
+  } else {
+    vign.style.opacity=(P.isSprinting||hspd>10)?.7:hspd>6?.3:'0';
+    vign.style.background='radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.55) 100%)';
+  }
   const vi=document.getElementById('vault-ind');
   if(P.canVault&&!P.vaultT)vi.classList.add('show'); else vi.classList.remove('show');
 }
@@ -838,6 +1046,23 @@ function loop(ts){
   const now=ts/1000, dt=Math.min(now-lt,.05); lt=now;
   if(gameState==='menu') updateMenuCam(dt);
   else if(gameState==='playing'){update(dt,now); armPivot.visible=true;}
+
+  // ── Animate AC fans ───────────────────────────────────
+  for(const f of _fanMeshes) f.spinner.rotation.y+=dt*f.speed;
+
+  // ── Animate antenna blink ─────────────────────────────
+  for(const a of _antLights){
+    a.phase+=dt*1.8;
+    const on=Math.sin(a.phase)>0.3;
+    a.mat.emissiveIntensity=on?2.5:0.05;
+    a.mat.opacity=on?1:.4;
+  }
+
+  // ── Drift clouds ──────────────────────────────────────
+  for(const c of _clouds){
+    c.g.position.x+=c.spd*dt;
+    if(c.g.position.x>300)c.g.position.x=-300;
+  }
 
   // ── Selective bloom pass ──────────────────────────────
   sky.visible=false; armPivot.visible=false;
